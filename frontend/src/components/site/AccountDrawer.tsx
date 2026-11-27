@@ -8,6 +8,7 @@ import {
   LayoutDashboard,
   LogIn,
   LogOut,
+  MessageCircle,
   Package,
   Settings,
   UserPlus,
@@ -18,6 +19,7 @@ import { useAuth } from "@/lib/auth-context";
 import { useI18n } from "@/lib/i18n";
 import { useWishlist } from "@/lib/wishlist";
 import { UserAvatar } from "@/components/account/UserAvatar";
+import { ChatModal } from "@/components/site/ChatModal";
 
 interface AccountDrawerProps {
   open: boolean;
@@ -63,6 +65,7 @@ export function AccountDrawer({ open, onOpenChange }: AccountDrawerProps) {
   const { count: wishCount, setOpen: setWishOpen } = useWishlist();
   const navigate = useNavigate();
   const [unreadCount, setUnreadCount] = useState(0);
+  const [chatOpen, setChatOpen] = useState(false);
 
   useEffect(() => {
     if (!open || !user || user.role === "admin") return;
@@ -123,138 +126,157 @@ export function AccountDrawer({ open, onOpenChange }: AccountDrawerProps) {
   const isAdmin = user?.role === "admin";
 
   return (
-    <AnimatePresence>
-      {open && (
-        <div className="fixed inset-0 z-[60]">
-          <motion.button
-            type="button"
-            aria-label={t("Close account menu")}
-            className="absolute inset-0 bg-foreground/30 backdrop-blur-[2px]"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            onClick={close}
-          />
-          <motion.aside
-            className="absolute right-0 top-0 flex h-full w-full max-w-[420px] flex-col bg-background shadow-2xl"
-            initial={{ x: "100%" }}
-            animate={{ x: 0 }}
-            exit={{ x: "100%" }}
-            transition={{ duration: 0.55, ease: [0.22, 1, 0.36, 1] }}
-          >
-            <header className="flex items-center justify-between gap-4 border-b border-border/70 px-6 py-4">
-              <div className="min-w-0 flex-1">
-                {user && (
-                  <div className="flex min-w-0 items-center gap-3">
-                    <UserAvatar user={user} />
-                    <p className="truncate font-display text-lg leading-tight">{user.name}</p>
+    <>
+      <AnimatePresence>
+        {open && (
+          <div className="fixed inset-0 z-[60]">
+            <motion.button
+              type="button"
+              aria-label={t("Close account menu")}
+              className="absolute inset-0 bg-foreground/30 backdrop-blur-[2px]"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              onClick={close}
+            />
+            <motion.aside
+              className="absolute right-0 top-0 flex h-full w-full max-w-[420px] flex-col bg-background shadow-2xl"
+              initial={{ x: "100%" }}
+              animate={{ x: 0 }}
+              exit={{ x: "100%" }}
+              transition={{ duration: 0.55, ease: [0.22, 1, 0.36, 1] }}
+            >
+              <header className="flex items-center justify-between gap-4 border-b border-border/70 px-6 py-4">
+                <div className="min-w-0 flex-1">
+                  {user && (
+                    <div className="flex min-w-0 items-center gap-3">
+                      <UserAvatar user={user} />
+                      <p className="truncate font-display text-lg leading-tight">{user.name}</p>
+                    </div>
+                  )}
+                </div>
+                <button
+                  type="button"
+                  onClick={close}
+                  aria-label={t("Close account menu")}
+                  className="grid size-9 shrink-0 place-items-center text-muted-foreground transition-colors hover:text-foreground"
+                >
+                  <X size={17} />
+                </button>
+              </header>
+
+              <div className="flex-1 overflow-y-auto" data-lenis-prevent>
+                {user ? (
+                  <div className="flex min-h-full flex-col">
+                    <nav className="flex-1 px-3 py-5">
+                      <div className="space-y-1">
+                        {isAdmin ? (
+                          <>
+                            <MenuItem
+                              icon={LayoutDashboard}
+                              title={t("Admin Panel")}
+                              onClick={() => {
+                                close();
+                                navigate({ to: "/admin" });
+                              }}
+                            />
+                            <MenuItem
+                              icon={MessageCircle}
+                              title={t("Messages")}
+                              onClick={() => {
+                                close();
+                                navigate({ to: "/admin", search: { tab: "messages" } });
+                              }}
+                            />
+                          </>
+                        ) : (
+                          <>
+                            <MenuItem
+                              icon={Package}
+                              title={t("My Orders")}
+                              onClick={() => goTab("orders")}
+                            />
+                            <MenuItem
+                              icon={Heart}
+                              title={t("Wishlist / Wishes")}
+                              badge={wishCount}
+                              onClick={openWishlist}
+                            />
+                            <MenuItem
+                              icon={Bell}
+                              title={t("Notifications")}
+                              badge={unreadCount}
+                              onClick={() => goTab("notifications")}
+                            />
+                            <MenuItem
+                              icon={MessageCircle}
+                              title={t("Chat with admin")}
+                              onClick={() => {
+                                close();
+                                setChatOpen(true);
+                              }}
+                            />
+                            <MenuItem
+                              icon={Settings}
+                              title={t("Settings & Profile")}
+                              onClick={() => goTab("settings")}
+                            />
+                          </>
+                        )}
+                      </div>
+                    </nav>
+
+                    <div className="border-t border-border/70 p-4">
+                      <button
+                        type="button"
+                        onClick={handleLogout}
+                        className="flex w-full items-center justify-center gap-2 border border-border/70 px-4 py-3 text-[11px] uppercase tracking-[0.2em] text-muted-foreground transition-colors hover:border-red-200 hover:bg-red-50/60 hover:text-red-600"
+                      >
+                        <LogOut size={14} />
+                        {t("Sign Out")}
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="flex min-h-full flex-col items-center justify-center px-8 py-14 text-center">
+                    <div className="grid size-16 place-items-center rounded-full bg-cream text-accent">
+                      <LogIn size={26} strokeWidth={1.5} />
+                    </div>
+                    <h3 className="mt-6 max-w-[260px] font-display text-3xl leading-tight">
+                      {t("Your account, all in one place")}
+                    </h3>
+                    <p className="mt-3 max-w-[280px] text-sm leading-relaxed text-muted-foreground">
+                      {t("Sign in to view your orders, wishlist and notifications.")}
+                    </p>
+                    <div className="mt-8 w-full max-w-[280px] space-y-3">
+                      <button
+                        type="button"
+                        onClick={() => goAuth("login")}
+                        className="flex w-full items-center justify-center gap-2 bg-primary px-5 py-3.5 text-[11px] uppercase tracking-[0.22em] text-primary-foreground transition-opacity hover:opacity-90"
+                      >
+                        <LogIn size={14} />
+                        {t("Sign In")}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => goAuth("register")}
+                        className="flex w-full items-center justify-center gap-2 border border-border px-5 py-3.5 text-[11px] uppercase tracking-[0.22em] transition-colors hover:border-accent hover:text-accent"
+                      >
+                        <UserPlus size={14} />
+                        {t("Create Account")}
+                      </button>
+                    </div>
+                    <p className="mt-8 max-w-[260px] text-[11px] leading-relaxed text-muted-foreground">
+                      {t("Save your wishlist, follow orders and manage your details.")}
+                    </p>
                   </div>
                 )}
               </div>
-              <button
-                type="button"
-                onClick={close}
-                aria-label={t("Close account menu")}
-                className="grid size-9 shrink-0 place-items-center text-muted-foreground transition-colors hover:text-foreground"
-              >
-                <X size={17} />
-              </button>
-            </header>
-
-            <div className="flex-1 overflow-y-auto" data-lenis-prevent>
-              {user ? (
-                <div className="flex min-h-full flex-col">
-                  <nav className="flex-1 px-3 py-5">
-                    <div className="space-y-1">
-                      {isAdmin ? (
-                        <>
-                          <MenuItem
-                            icon={LayoutDashboard}
-                            title={t("Admin Panel")}
-                            onClick={() => {
-                              close();
-                              navigate({ to: "/admin" });
-                            }}
-                          />
-                        </>
-                      ) : (
-                        <>
-                          <MenuItem
-                            icon={Package}
-                            title={t("My Orders")}
-                            onClick={() => goTab("orders")}
-                          />
-                          <MenuItem
-                            icon={Heart}
-                            title={t("Wishlist / Wishes")}
-                            badge={wishCount}
-                            onClick={openWishlist}
-                          />
-                          <MenuItem
-                            icon={Bell}
-                            title={t("Notifications")}
-                            badge={unreadCount}
-                            onClick={() => goTab("notifications")}
-                          />
-                          <MenuItem
-                            icon={Settings}
-                            title={t("Settings & Profile")}
-                            onClick={() => goTab("settings")}
-                          />
-                        </>
-                      )}
-                    </div>
-                  </nav>
-
-                  <div className="border-t border-border/70 p-4">
-                    <button
-                      type="button"
-                      onClick={handleLogout}
-                      className="flex w-full items-center justify-center gap-2 border border-border/70 px-4 py-3 text-[11px] uppercase tracking-[0.2em] text-muted-foreground transition-colors hover:border-red-200 hover:bg-red-50/60 hover:text-red-600"
-                    >
-                      <LogOut size={14} />
-                      {t("Sign Out")}
-                    </button>
-                  </div>
-                </div>
-              ) : (
-                <div className="flex min-h-full flex-col items-center justify-center px-8 py-14 text-center">
-                  <div className="grid size-16 place-items-center rounded-full bg-cream text-accent">
-                    <LogIn size={26} strokeWidth={1.5} />
-                  </div>
-                  <h3 className="mt-6 max-w-[260px] font-display text-3xl leading-tight">
-                    {t("Your account, all in one place")}
-                  </h3>
-                  <p className="mt-3 max-w-[280px] text-sm leading-relaxed text-muted-foreground">
-                    {t("Sign in to view your orders, wishlist and notifications.")}
-                  </p>
-                  <div className="mt-8 w-full max-w-[280px] space-y-3">
-                    <button
-                      type="button"
-                      onClick={() => goAuth("login")}
-                      className="flex w-full items-center justify-center gap-2 bg-primary px-5 py-3.5 text-[11px] uppercase tracking-[0.22em] text-primary-foreground transition-opacity hover:opacity-90"
-                    >
-                      <LogIn size={14} />
-                      {t("Sign In")}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => goAuth("register")}
-                      className="flex w-full items-center justify-center gap-2 border border-border px-5 py-3.5 text-[11px] uppercase tracking-[0.22em] transition-colors hover:border-accent hover:text-accent"
-                    >
-                      <UserPlus size={14} />
-                      {t("Create Account")}
-                    </button>
-                  </div>
-                  <p className="mt-8 max-w-[260px] text-[11px] leading-relaxed text-muted-foreground">
-                    {t("Save your wishlist, follow orders and manage your details.")}
-                  </p>
-                </div>
-              )}
-            </div>
-          </motion.aside>
-        </div>
-      )}
-    </AnimatePresence>
+            </motion.aside>
+          </div>
+        )}
+      </AnimatePresence>
+      <ChatModal open={chatOpen} onOpenChange={setChatOpen} />
+    </>
   );
 }

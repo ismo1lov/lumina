@@ -19,6 +19,7 @@
   --radius-4xl: calc(var(--radius) + 16px);
   --font-display: "Playfair Display", Georgia, serif;
   --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-numeric: "Outfit", ui-sans-serif, system-ui, sans-serif;
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
@@ -43,6 +44,8 @@
   --color-sand: var(--sand);
   --color-walnut: var(--walnut);
   --color-terracotta: var(--terracotta);
+  --color-icon-surface: var(--icon-surface);
+  --font-number: var(--font-numeric);
   --color-chart-1: var(--chart-1);
   --color-chart-2: var(--chart-2);
   --color-chart-3: var(--chart-3);
@@ -111,6 +114,17 @@
   --sidebar-ring: oklch(0.63 0.108 40);
 
   --shadow-soft: 0 24px 60px -32px oklch(0.248 0.037 40.5 / 0.35);
+  /* Header icon buttons stay transparent in light mode. */
+  --icon-surface: transparent;
+  /* Chart bar gradient: deep walnut at the bottom (same as the active nav
+     item), lifting to a lighter brown towards the top. */
+  --chart-bar-base: oklch(0.248 0.037 40.5);
+  --chart-bar-top: oklch(0.95 0.012 80);
+  --chart-bar-shine: oklch(0.45 0.05 42);
+  /* Progress arc — a touch lighter than the active nav item. */
+  --chart-arc: oklch(0.33 0.038 42);
+  /* Logo tile background follows the side panel in light mode. */
+  --logo-tile: #ffffff;
   --ease-lumina: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
@@ -127,13 +141,28 @@
   --secondary-foreground: oklch(0.95 0.01 85);
   --muted: oklch(0.29 0.024 44);
   --muted-foreground: oklch(0.72 0.02 70);
-  --accent: oklch(0.63 0.108 40);
-  --accent-foreground: oklch(0.98 0.006 85);
-  --cream: oklch(0.23 0.024 44);
+  --accent: oklch(0.68 0.115 42);
+  --accent-foreground: oklch(0.16 0.02 45);
+  --cream: oklch(0.22 0.02 45);
   --sand: oklch(0.32 0.026 46);
-  --border: oklch(1 0 0 / 12%);
-  --input: oklch(1 0 0 / 15%);
-  --ring: oklch(0.63 0.108 40);
+  --walnut: oklch(0.92 0.012 80);
+  --terracotta: oklch(0.68 0.115 42);
+  --border: oklch(1 0 0 / 14%);
+  --input: oklch(1 0 0 / 16%);
+  --ring: oklch(0.68 0.115 42);
+
+  /* Header icon buttons sit on a slightly lighter warm brown in dark mode. */
+  --icon-surface: oklch(0.27 0.026 45);
+
+  /* Dark mode: charts turn white instead of brown. */
+  --chart-bar-base: oklch(0.95 0.01 85);
+  --chart-bar-top: oklch(0.95 0.01 85);
+  --chart-bar-shine: oklch(0.7 0.015 85);
+  --chart-arc: oklch(0.92 0.012 80);
+  /* The logo tile stays light in dark mode as well. */
+  --logo-tile: #ffffff;
+
+  --shadow-soft: 0 24px 60px -32px oklch(0 0 0 / 0.6);
 }
 
 @layer base {
@@ -171,14 +200,117 @@
     letter-spacing: -0.01em;
   }
 
+  /* Admin panel uses the sans-serif UI font everywhere (logo excepted). */
+  .admin-scope h1,
+  .admin-scope h2,
+  .admin-scope h3,
+  .admin-scope h4 {
+    font-family: var(--font-sans);
+    font-weight: 600;
+    letter-spacing: -0.01em;
+  }
+
+  /* Offset of the side panel — modals never cover it. */
+  .admin-scope {
+    --admin-sidebar-offset: 0px;
+  }
+  @media (min-width: 1024px) {
+    .admin-scope[data-sidebar="open"] {
+      --admin-sidebar-offset: 264px;
+    }
+    .admin-scope[data-sidebar="closed"] {
+      --admin-sidebar-offset: 72px;
+    }
+  }
+
+  /* Hard scroll lock: keeps the page still while a modal is open, even when
+     another dialog (e.g. Radix) restores its own inline body styles. */
+  html.scroll-locked,
+  body.scroll-locked {
+    overflow: hidden !important;
+    overscroll-behavior: none;
+  }
+
+  /* Numbers use the Outfit geometric sans. */
+  .font-number {
+    font-family: var(--font-numeric);
+  }
+
   ::selection {
     background: var(--terracotta);
     color: var(--primary-foreground);
   }
 
+  /* Every interactive control shows the pointer cursor on hover. */
+  button,
+  [role="button"],
+  [role="tab"],
+  [role="link"],
+  [role="menuitem"],
+  [role="option"],
+  [role="switch"],
+  [role="checkbox"],
+  [role="radio"],
+  [type="button"],
+  [type="submit"],
+  [type="reset"],
+  label[for] {
+    cursor: pointer;
+  }
+
+  button:disabled,
+  [aria-disabled="true"] {
+    cursor: not-allowed;
+  }
+
   input[type="password"]::-ms-reveal,
   input[type="password"]::-ms-clear {
     display: none;
+  }
+
+  /* Native select arrow sits too close to the edge — draw an inset chevron. */
+  .select-chevron {
+    -webkit-appearance: none;
+    appearance: none;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%232C1E1A' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 1rem center;
+    background-size: 14px;
+    padding-right: 2.75rem;
+  }
+
+  .dark .select-chevron {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%23b8afa3' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  }
+
+  /* Checkboxes stay transparent (page background shows through) until checked. */
+  .checkbox {
+    -webkit-appearance: none;
+    appearance: none;
+    display: inline-grid;
+    place-content: center;
+    border-radius: 0.25rem;
+    background-color: transparent;
+    border: 1px solid color-mix(in oklab, var(--foreground) 30%, transparent);
+    transition: background-color 150ms ease, border-color 150ms ease;
+  }
+
+  .checkbox:hover {
+    border-color: color-mix(in oklab, var(--foreground) 55%, transparent);
+  }
+
+  .checkbox:checked {
+    background-color: var(--terracotta);
+    border-color: var(--terracotta);
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='white' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 8.5l3.2 3.2L13 4.8'/%3E%3C/svg%3E");
+    background-size: 78%;
+    background-position: center;
+    background-repeat: no-repeat;
+  }
+
+  .checkbox:focus-visible {
+    outline: 2px solid var(--terracotta);
+    outline-offset: 2px;
   }
 
   img {

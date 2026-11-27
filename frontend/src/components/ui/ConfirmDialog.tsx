@@ -1,4 +1,5 @@
 import * as AlertDialog from "@radix-ui/react-alert-dialog";
+import { AlertTriangle } from "lucide-react";
 
 interface ConfirmDialogProps {
   open: boolean;
@@ -24,22 +25,35 @@ export function ConfirmDialog({
   return (
     <AlertDialog.Root open={open} onOpenChange={(o) => (o ? undefined : onCancel())}>
       <AlertDialog.Portal>
-        <AlertDialog.Overlay className="fixed inset-0 z-50 bg-black/80" />
-        <AlertDialog.Content className="fixed left-[50%] top-[50%] z-50 grid w-full max-w-md translate-x-[-50%] translate-y-[-50%] gap-4 border border-border bg-background p-6 shadow-lg duration-200 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95">
-          <AlertDialog.Title className="font-display text-2xl">{title}</AlertDialog.Title>
-          <AlertDialog.Description className="text-sm leading-relaxed text-muted-foreground">
-            {description}
-          </AlertDialog.Description>
+        <AlertDialog.Overlay className="fixed inset-0 z-[120] bg-foreground/40 backdrop-blur-md" />
+        <AlertDialog.Content className="fixed left-1/2 top-1/2 z-[120] grid w-[calc(100%-2rem)] max-w-md -translate-x-1/2 -translate-y-1/2 gap-4 rounded-2xl border border-border bg-white p-6 shadow-[0_40px_90px_-30px_rgba(38,27,20,0.5)] duration-200 dark:bg-card">
+          <div className="flex items-start gap-4">
+            <span
+              className={`grid size-10 shrink-0 place-items-center rounded-xl ${
+                destructive
+                  ? "bg-red-50 text-red-600 dark:bg-red-950/40"
+                  : "bg-cream text-walnut dark:bg-muted dark:text-foreground"
+              }`}
+            >
+              <AlertTriangle size={18} strokeWidth={1.7} />
+            </span>
+
+            <div className="min-w-0">
+              <AlertDialog.Title className="text-lg font-semibold">{title}</AlertDialog.Title>
+              <AlertDialog.Description className="mt-1.5 text-sm leading-relaxed text-muted-foreground">
+                {description}
+              </AlertDialog.Description>
+            </div>
+          </div>
+
           <div className="mt-2 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-            <AlertDialog.Cancel className="cursor-pointer border border-border px-5 py-2.5 text-[11px] uppercase tracking-[0.2em] text-muted-foreground transition-colors hover:text-foreground">
+            <AlertDialog.Cancel className="cursor-pointer rounded-xl border border-border px-5 py-2.5 text-[11px] font-semibold uppercase tracking-[0.16em] text-muted-foreground transition-colors hover:border-walnut/40 hover:text-walnut">
               {cancelLabel}
             </AlertDialog.Cancel>
             <AlertDialog.Action
               onClick={onConfirm}
-              className={`cursor-pointer px-5 py-2.5 text-[11px] uppercase tracking-[0.2em] transition-opacity hover:opacity-90 ${
-                destructive
-                  ? "bg-red-600 text-white"
-                  : "bg-primary text-primary-foreground"
+              className={`cursor-pointer rounded-xl px-5 py-2.5 text-[11px] font-semibold uppercase tracking-[0.16em] transition-opacity hover:opacity-90 ${
+                destructive ? "bg-red-600 text-white" : "bg-walnut text-cream"
               }`}
             >
               {confirmLabel}

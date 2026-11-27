@@ -1,18 +1,12 @@
-import { createFileRoute, Link, notFound, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { Box, Heart, Minus, Plus, Truck, Loader, PenLine } from "lucide-react";
 import { useState, useEffect, useRef } from "react";
 import { motion, AnimatePresence } from "motion/react";
-import {
-  Accordion,
-  AccordionContent,
-  AccordionItem,
-  AccordionTrigger,
-} from "@/components/ui/accordion";
-import { ASSEMBLY_FEE, formatUZS, getProduct, products, type Product } from "@/data/products";
+import { formatUZS, getProduct, type Product } from "@/data/products";
+import { longDescriptions } from "@/data/longDescriptions";
 import { useCart } from "@/lib/cart";
 import { useWishlist } from "@/lib/wishlist";
 import { useAuth } from "@/lib/auth-context";
-import { ProductCard } from "@/components/site/ProductCard";
 import { Reveal } from "@/components/site/Reveal";
 import { Stars } from "@/components/site/Stars";
 import { ReviewPrompt, type ReviewSummary } from "@/components/site/ReviewPrompt";
@@ -21,18 +15,18 @@ import { useReviews } from "@/lib/reviews";
 import { AuthRequiredDialog } from "@/components/site/AuthRequiredDialog";
 import { api } from "@/lib/api";
 import { useI18n } from "@/lib/i18n";
+import { useProducts } from "@/lib/use-products";
 
 const REVIEW_PROMPT_DELAY = 5000;
 const REVIEW_LATER_COOLDOWN = 7 * 24 * 60 * 60 * 1000;
 
 export const Route = createFileRoute("/product/$id")({
   loader: ({ params }) => {
-    const product = getProduct(params.id);
-    if (!product) throw notFound();
-    return { product };
+    // Products created in the admin panel are loaded live in the component.
+    return { product: getProduct(params.id) };
   },
   head: ({ loaderData }) => {
-    if (!loaderData) {
+    if (!loaderData?.product) {
       return {
         meta: [
           { title: "Piece unavailable — Lumina Home" },
@@ -54,7 +48,35 @@ export const Route = createFileRoute("/product/$id")({
 });
 
 function ProductPage() {
-  const { product } = Route.useLoaderData() as { product: Product };
+  const { t } = useI18n();
+  const { id } = Route.useParams();
+  const { products, loading } = useProducts();
+  const product = products.find((p) => p.id === id);
+
+  if (!product) {
+    if (loading) {
+      return (
+        <div className="grid min-h-[60vh] place-items-center text-sm text-muted-foreground">
+          {t("Loading…")}
+        </div>
+      );
+    }
+    return (
+      <div className="grid min-h-[60vh] place-items-center px-6 text-center">
+        <div>
+          <p className="font-display text-2xl">{t("Piece unavailable")}</p>
+          <p className="mt-2 text-sm text-muted-foreground">
+            {t("This product may have been removed or is no longer available.")}
+          </p>
+        </div>
+      </div>
+    );
+  }
+
+  return <ProductDetail key={product.id} product={product} />;
+}
+
+function ProductDetail({ product }: { product: Product }) {
   const { t } = useI18n();
   const { add } = useCart();
   const { toggle, has } = useWishlist();
@@ -63,7 +85,6 @@ function ProductPage() {
 
   const [finish, setFinish] = useState(product.finishes[0]);
   const [color, setColor] = useState(product.colors[0]);
-  const [assembly, setAssembly] = useState(false);
   const [qty, setQty] = useState(1);
   const [active, setActive] = useState(0);
   const [is3D, setIs3D] = useState(false);
@@ -82,9 +103,10 @@ function ProductPage() {
 
   const finishImages = finish.colorImages || product.colors.map((c) => c.image || product.image);
   const gallery = finishImages.map((g) => resolveAsset(g) || g);
+  const activeImage = gallery[active];
   const colorImg =
     gallery[product.colors.indexOf(color)] || gallery[0] || resolveAsset(product.image) || product.image;
-  const unitPrice = product.price + finish.delta + (assembly ? ASSEMBLY_FEE : 0);
+  const unitPrice = product.price + finish.delta;
 
   const addToCart = () =>
     add({
@@ -93,7 +115,7 @@ function ProductPage() {
       image: colorImg,
       finish: finish.name,
       color: color.name,
-      assembly,
+      assembly: false,
       unitPrice,
       qty,
     });
@@ -102,7 +124,7 @@ function ProductPage() {
     setChanging(true);
     const timer = setTimeout(() => setChanging(false), 400);
     return () => clearTimeout(timer);
-  }, [gallery[active], finish]);
+  }, [activeImage, finish]);
 
   // Load the real reviews of this piece.
   useEffect(() => {
@@ -182,34 +204,20 @@ function ProductPage() {
       .catch(() => {});
   };
 
-  const related = products.filter((p) => p.id !== product.id && p.category === product.category);
-
   const real = summary[product.id];
   const displayRating = real?.average ?? product.rating;
   const displayReviews = real?.count ?? product.reviews;
 
   return (
     <div className="mx-auto max-w-[1400px] px-6 pb-24 pt-32 md:px-8 md:pt-32 lg:px-12 lg:pt-36">
-      <nav className="mb-8 text-[11px] uppercase tracking-[0.18em] text-muted-foreground md:mb-10">
-        <Link to="/" className="link-underline">
-          {t("Home")}
-        </Link>
-        <span className="px-2">/</span>
-        <Link to="/catalog" className="link-underline">
-          {t("Catalog")}
-        </Link>
-        <span className="px-2">/</span>
-        <span className="text-foreground">{product.name}</span>
-      </nav>
-
-      <div className="grid gap-14 md:grid-cols-[0.92fr_1.08fr] md:items-start md:gap-8 lg:grid-cols-[0.85fr_1.15fr] lg:gap-14">
+      <div className="grid gap-14 md:grid-cols-[0.8fr_1.2fr] md:items-start md:gap-10 lg:gap-14 xl:grid-cols-[520px_minmax(0,1fr)] xl:gap-36">
         {/* Gallery */}
-        <div className="md:sticky md:top-24 lg:static">
-          <div className="relative bg-cream">
+        <div className="md:sticky md:top-24">
+          <div className="relative mx-auto max-w-[520px] bg-cream">
             {is3D ? (
               <div className="flex aspect-square w-full flex-col items-center justify-center gap-3 text-muted-foreground">
                 <Box size={38} strokeWidth={1} className="animate-[spin_9s_linear_infinite]" />
-                <p className="text-[11px] uppercase tracking-[0.2em]">{t("360° view loading")}</p>
+                <p className="text-[11px] tracking-[0.08em]">{t("360° view loading")}</p>
               </div>
             ) : (
               <div className="relative aspect-square w-full">
@@ -248,12 +256,12 @@ function ProductPage() {
             <button
               type="button"
               onClick={() => setIs3D(!is3D)}
-              className="absolute right-4 top-4 flex items-center gap-2 bg-background/90 px-4 py-2 text-[10px] uppercase tracking-[0.2em] backdrop-blur"
+              className="absolute right-4 top-4 flex items-center gap-2 bg-background/90 px-4 py-2 text-[11px] tracking-[0.08em] backdrop-blur"
             >
               <Box size={13} /> {is3D ? t("Photos") : t("3D view")}
             </button>
           </div>
-          <div className="mt-4 flex gap-3 lg:gap-4">
+          <div className="mx-auto mt-4 flex max-w-[520px] flex-wrap gap-3">
             {gallery.map((g, i) => (
               <button
                 key={i}
@@ -263,7 +271,7 @@ function ProductPage() {
                   setColor(product.colors[i]);
                   setIs3D(false);
                 }}
-                className={`w-16 border transition-colors sm:w-20 lg:w-24 ${
+                className={`w-16 border transition-colors sm:w-[72px] ${
                   active === i && !is3D ? "border-foreground" : "border-transparent"
                 }`}
                 aria-label={t("View image {index}", { index: i + 1 })}
@@ -280,82 +288,36 @@ function ProductPage() {
             ))}
           </div>
 
-          <Accordion type="single" collapsible className="mt-10 border-t">
-            <AccordionItem value="dimensions">
-              <AccordionTrigger className="text-sm">
-                {t("Dimensions & specifications")}
-              </AccordionTrigger>
-              <AccordionContent className="text-sm text-muted-foreground">
-                <ul className="space-y-1.5">
-                  <li>
-                    {t("Width × Height × Depth: {width} × {height} × {depth} cm", {
-                      width: product.dimensions.width,
-                      height: product.dimensions.height,
-                      depth: product.dimensions.depth,
-                    })}
-                  </li>
-                  <li>{t("Primary material: {material}", { material: t(finish.material) })}</li>
-                  <li>{t("Frame: kiln-dried hardwood, mortise-and-tenon joinery")}</li>
-                  <li>{t("Finish: plant-based hardwax oil")}</li>
-                </ul>
-              </AccordionContent>
-            </AccordionItem>
-            <AccordionItem value="care">
-              <AccordionTrigger className="text-sm">{t("Care instructions")}</AccordionTrigger>
-              <AccordionContent className="text-sm text-muted-foreground">
-                {t(
-                  "Dust with a dry cloth. Wipe spills immediately and re-oil the wood once a year. Keep out of direct sunlight and away from radiators to protect the grain.",
-                )}
-              </AccordionContent>
-            </AccordionItem>
-          </Accordion>
         </div>
 
         {/* Details */}
-        <div>
-          <p className="eyebrow">
-            {t(product.category)} · SKU {product.sku}
-          </p>
-          <h1 className="mt-4 font-display text-4xl leading-tight md:text-[2rem] lg:text-5xl">
-            {t(product.name)}
-          </h1>
-          <div className="mt-4 flex items-center gap-3 text-xs text-muted-foreground">
-            {displayReviews > 0 ? (
-              <>
-                <Stars rating={displayRating} size={14} />
-                <span>
-                  {displayRating} · {t("{count} reviews", { count: displayReviews })}
-                </span>
-              </>
-            ) : (
-              <span>{t("No reviews yet")}</span>
-            )}
-            <button
-              type="button"
-              onClick={() => setPromptOpen(true)}
-              className="cursor-pointer border-b border-transparent text-[11px] uppercase tracking-[0.18em] transition-colors hover:border-foreground"
-            >
-              {t("Write a review")}
-            </button>
+        <div className="min-w-0 xl:max-w-[580px]">
+          <div className="flex flex-wrap items-baseline justify-between gap-x-8 gap-y-2">
+            <p className="text-[11px] tracking-[0.22em] text-muted-foreground">
+              {t(product.category)}
+            </p>
+            <p className="text-[11px] tracking-[0.22em] text-muted-foreground">{t("Price")}</p>
           </div>
 
-          <p className="mt-6 font-semibold tabular-nums text-3xl md:mt-6 md:text-2xl lg:mt-7 lg:text-3xl">
-            {formatUZS(unitPrice)}
-          </p>
-          <p className="mt-2 text-xs text-muted-foreground">
-            {product.inStock
-              ? t("In stock · ships in 3–5 days")
-              : t("Pre-order · ships in 4 weeks")}
-          </p>
+          <div className="mt-3 flex flex-wrap items-end justify-between gap-x-8 gap-y-3">
+            <h1 className="font-display text-[1.7rem] font-medium leading-tight tracking-tight text-primary md:text-[2.1rem]">
+              {t(product.name)}
+            </h1>
+            <p className="font-number text-xl font-medium tracking-tight text-accent md:text-[1.9rem]">
+              {formatUZS(unitPrice)}
+            </p>
+          </div>
 
-          <p className="mt-7 max-w-lg text-sm leading-relaxed text-muted-foreground">
-            {t(product.description)}
-          </p>
+          <div className="mt-10 max-w-2xl space-y-5 text-[15px] leading-[1.9] text-muted-foreground">
+            <p>{t(longDescriptions[product.id] ?? product.description)}</p>
+          </div>
 
-          <div className="mt-9 space-y-7">
+          <div className="mt-12 flex flex-wrap items-end justify-between gap-8">
             <div>
-              <p className="eyebrow">{t("Wood finish")}</p>
-              <div className="mt-3 flex gap-3">
+              <p className="text-[11px] tracking-[0.22em] text-muted-foreground">
+                {t("Wood finish")}
+              </p>
+              <div className="mt-3 flex flex-wrap gap-3">
                 {product.finishes.map((f) => (
                   <button
                     key={f.name}
@@ -365,22 +327,23 @@ function ProductPage() {
                       setColor(product.colors[f.colorIndex]);
                       setActive(f.colorIndex);
                     }}
-                    className={`border px-4 py-2.5 text-xs transition-colors lg:px-5 ${
+                    className={`border px-6 py-3 text-xs transition-colors lg:px-8 ${
                       finish.name === f.name
                         ? "border-foreground bg-primary text-primary-foreground"
                         : "border-border hover:border-foreground"
                     }`}
                   >
                     {t(f.name)}
-                    {f.delta > 0 && <span className="ml-2 opacity-70">+{f.delta / 1000}k</span>}
                   </button>
                 ))}
               </div>
             </div>
 
-            <div>
-              <p className="eyebrow">{t("Fabric / colour — {name}", { name: t(color.name) })}</p>
-              <div className="mt-3 flex gap-3">
+            <div className="text-right">
+              <p className="text-[11px] tracking-[0.22em] text-muted-foreground">
+                {t("Colour")} — {t(color.name)}
+              </p>
+              <div className="mt-3 flex justify-end gap-3">
                 {product.colors.map((c) => (
                   <button
                     key={c.name}
@@ -394,7 +357,7 @@ function ProductPage() {
                       if (match) setFinish(match);
                     }}
                     style={{ backgroundColor: c.hex }}
-                    className={`size-9 rounded-full border transition-transform ${
+                    className={`size-10 border transition-transform ${
                       color.name === c.name
                         ? "scale-110 border-foreground"
                         : "border-border hover:scale-105"
@@ -403,17 +366,9 @@ function ProductPage() {
                 ))}
               </div>
             </div>
+          </div>
 
-            <label className="flex cursor-pointer items-center gap-3 border bg-cream px-5 py-4 text-sm">
-              <input
-                type="checkbox"
-                checked={assembly}
-                onChange={() => setAssembly(!assembly)}
-                className="size-4 accent-[var(--terracotta)]"
-              />
-              {t("Add Home Assembly (+{price})", { price: formatUZS(ASSEMBLY_FEE) })}
-            </label>
-
+          <div className="mt-12">
             <div className="flex flex-wrap items-center gap-4">
               <div className="flex items-center border">
                 <button
@@ -428,7 +383,7 @@ function ProductPage() {
                 <button
                   type="button"
                   className="px-4 py-3.5"
-                  onClick={() => setQty(qty + 1)}
+                  onClick={() => setQty(Math.min(20, qty + 1))}
                   aria-label={t("Increase quantity")}
                 >
                   <Plus size={13} />
@@ -437,7 +392,7 @@ function ProductPage() {
               <button
                 type="button"
                 onClick={addToCart}
-                className="flex-1 bg-primary px-8 py-4 text-[11px] uppercase tracking-[0.22em] text-primary-foreground transition-opacity hover:opacity-90"
+                className="flex-1 bg-primary px-8 py-4 text-xs tracking-[0.08em] text-primary-foreground transition-opacity hover:opacity-90"
               >
                 {t("Add to cart")}
               </button>
@@ -451,7 +406,7 @@ function ProductPage() {
                   addToCart();
                   navigate({ to: "/checkout" });
                 }}
-                className="border border-foreground/25 px-8 py-4 text-[11px] uppercase tracking-[0.22em] transition-colors hover:border-foreground"
+                className="border border-foreground/25 px-8 py-4 text-xs tracking-[0.08em] transition-colors hover:border-foreground"
               >
                 {t("Buy now")}
               </button>
@@ -471,20 +426,12 @@ function ProductPage() {
               </button>
             </div>
 
-            <p className="flex items-center gap-2 text-xs text-muted-foreground">
-              <Truck size={14} /> {t("Free delivery across Uzbekistan · 2-year warranty")}
-            </p>
-
-            <Accordion type="single" collapsible className="mt-10 border-t">
-              <AccordionItem value="delivery">
-                <AccordionTrigger className="text-sm">{t("Delivery information")}</AccordionTrigger>
-                <AccordionContent className="text-sm text-muted-foreground">
-                  {t(
-                    "Free standard delivery in 3–5 working days within Tashkent, 5–9 days elsewhere in Uzbekistan. Express with in-home assembly available at checkout.",
-                  )}
-                </AccordionContent>
-              </AccordionItem>
-            </Accordion>
+            <div className="mt-6 flex flex-wrap items-center gap-x-8 gap-y-2 text-xs text-muted-foreground lg:mt-8">
+              <p className="flex items-center gap-2">
+                <Truck size={14} /> {t("Free delivery across Uzbekistan")}
+              </p>
+              <p>{product.inStock ? t("Ships in 3–5 days") : t("Ships in 4 weeks")}</p>
+            </div>
           </div>
         </div>
       </div>
@@ -493,7 +440,7 @@ function ProductPage() {
       <section className="mt-20 border-t pt-12 md:mt-24 md:pt-14 lg:mt-28">
         <Reveal className="flex flex-wrap items-end justify-between gap-6">
           <div>
-            <p className="eyebrow">{t("Reviews")}</p>
+            <p className="text-[11px] tracking-[0.22em] text-muted-foreground">{t("Reviews")}</p>
             <h2 className="mt-3 font-display text-4xl">
               {displayReviews > 0
                 ? t("{rating} out of 5", { rating: displayRating })
@@ -508,14 +455,14 @@ function ProductPage() {
           <button
             type="button"
             onClick={() => setPromptOpen(true)}
-            className="inline-flex cursor-pointer items-center gap-3 border border-foreground/25 px-6 py-3 text-[11px] uppercase tracking-[0.2em] transition-colors hover:border-foreground"
+            className="inline-flex cursor-pointer items-center gap-3 border border-foreground/25 px-6 py-3 text-xs tracking-[0.04em] transition-colors hover:border-foreground"
           >
             <PenLine size={14} />
             {myReview ? t("Edit your review") : t("Write a review")}
           </button>
         </Reveal>
 
-        {reviewItems.length > 0 ? (
+        {reviewItems.length > 0 && (
           <div className="mt-10 grid gap-8 md:grid-cols-2 lg:grid-cols-3">
             {reviewItems.map((r, i) => (
               <Reveal key={r.id} delay={i * 0.07} className="border-t pt-6">
@@ -523,27 +470,11 @@ function ProductPage() {
                 {r.comment && (
                   <p className="mt-4 text-sm leading-relaxed text-muted-foreground">{r.comment}</p>
                 )}
-                <p className="mt-4 text-[11px] uppercase tracking-[0.2em]">
+                <p className="mt-4 text-[11px] tracking-[0.08em]">
                   {r.userName || t("Lumina customer")}
                 </p>
               </Reveal>
             ))}
-          </div>
-        ) : (
-          <div className="mt-10 border-t pt-8">
-            <p className="max-w-md text-sm leading-relaxed text-muted-foreground">
-              {t(
-                "No written reviews for this piece yet. If it is part of your home, tell other people how it feels.",
-              )}
-            </p>
-            <button
-              type="button"
-              onClick={() => setPromptOpen(true)}
-              className="mt-6 inline-flex cursor-pointer items-center gap-3 border border-foreground/25 px-6 py-3 text-[11px] uppercase tracking-[0.2em] transition-colors hover:border-foreground"
-            >
-              <PenLine size={14} />
-              {t("Write the first review")}
-            </button>
           </div>
         )}
       </section>

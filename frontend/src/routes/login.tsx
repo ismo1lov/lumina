@@ -1,8 +1,9 @@
 import { createFileRoute, useNavigate, useSearch } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { api, API_BASE } from "@/lib/api";
+import { api, API_BASE, ApiError } from "@/lib/api";
 import { useAuth } from "@/lib/auth-context";
+import { formatCountdown, useLoginLockout } from "@/lib/use-login-lockout";
 import { Eye, EyeOff } from "lucide-react";
 import heroChair from "@/assets/hero-chair.jpg";
 import { LanguageSwitcher } from "@/components/site/LanguageSwitcher";
@@ -84,6 +85,11 @@ function AuthPage() {
           avatar?: string;
         }>("/auth/me");
         if (cancelled) return;
+        if (user.role === "admin") {
+          localStorage.removeItem("lumina-token");
+          navigate({ to: "/login", search: { mode } });
+          return;
+        }
         setAuth(user, token);
         navigate({ to: "/" });
       } catch {
@@ -240,9 +246,11 @@ function LoginForm({ onToggle }: { onToggle: () => void }) {
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+  const { locked, secondsLeft, applyError } = useLoginLockout();
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (locked) return;
     setError("");
     setLoading(true);
     try {
@@ -256,7 +264,18 @@ function LoginForm({ onToggle }: { onToggle: () => void }) {
       setAuth(result.user, result.token);
       navigate({ to: "/" });
     } catch (err) {
-      setError(err instanceof Error ? t(err.message) : t("Login failed"));
+      if (applyError(err)) {
+        setError("");
+      } else if (err instanceof ApiError) {
+        const remaining = Number(err.data?.attemptsRemaining);
+        const suffix =
+          Number.isFinite(remaining) && remaining > 0
+            ? ` — ${t("{count} attempts left", { count: remaining })}`
+            : "";
+        setError(`${t(err.message)}${suffix}`);
+      } else {
+        setError(err instanceof Error ? t(err.message) : t("Login failed"));
+      }
     } finally {
       setLoading(false);
     }
@@ -275,10 +294,17 @@ function LoginForm({ onToggle }: { onToggle: () => void }) {
           <label className="text-xs uppercase tracking-[0.15em] text-muted-foreground mb-1 block">{t("Password")}</label>
           <PwInput value={password} onChange={setPassword} required />
         </div>
-        {error && <p className="text-sm text-red-500">{error}</p>}
+        {locked ? (
+          <p className="text-sm text-red-500">
+            {t("Too many failed login attempts")} —{" "}
+            {t("Try again in {time}", { time: formatCountdown(secondsLeft) })}
+          </p>
+        ) : (
+          error && <p className="text-sm text-red-500">{error}</p>
+        )}
         <GoogleSignInButton mode="login" />
-        <button type="submit" disabled={loading} className="w-full bg-primary py-3 text-[11px] uppercase tracking-[0.2em] text-primary-foreground disabled:opacity-50">
-          {loading ? t("Signing in...") : t("Sign In")}
+        <button type="submit" disabled={loading || locked} className="w-full bg-primary py-3 text-[11px] uppercase tracking-[0.2em] text-primary-foreground disabled:opacity-50">
+          {locked ? t("Account temporarily locked") : loading ? t("Signing in...") : t("Sign In")}
         </button>
       </form>
       <p className="mt-6 text-center text-sm text-muted-foreground">

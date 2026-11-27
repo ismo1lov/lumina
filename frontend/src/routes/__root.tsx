@@ -49,7 +49,6 @@ function NotFoundComponent() {
 }
 
 function ErrorComponent({ error, reset }: { error: Error; reset: () => void }) {
-  console.error(error);
   const router = useRouter();
   const { t } = useI18n();
   useEffect(() => {
@@ -106,7 +105,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { rel: "preconnect", href: "https://fonts.gstatic.com", crossOrigin: "anonymous" },
       {
         rel: "stylesheet",
-        href: "https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,500;1,400&family=Plus+Jakarta+Sans:wght@300;400;500;600&display=swap",
+        href: "https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700&family=Playfair+Display:ital,wght@0,400;0,500;1,400&family=Plus+Jakarta+Sans:wght@300;400;500;600&display=swap",
       },
       { rel: "icon", href: "/favicon.svg", type: "image/svg+xml" },
     ],
@@ -135,22 +134,27 @@ const authPaths = ["/login", "/register", "/auth/login", "/auth/register"];
 
 const protectedPaths: string[] = [];
 
+/** Product editing is an admin-only screen even though it lives outside /admin. */
+function isAdminPath(pathname: string) {
+  return pathname.startsWith("/admin") || pathname.startsWith("/products/edit");
+}
+
 function AuthGuard({ children }: { children: ReactNode }) {
   const { user, loading } = useAuth();
   const location = useLocation();
   const router = useRouter();
-  const isAdminPath = location.pathname.startsWith("/admin");
+  const isAdminPage = isAdminPath(location.pathname);
   const isProtected = protectedPaths.includes(location.pathname);
 
   useEffect(() => {
     if (loading) return;
-    if (isAdminPath) return;
+    if (isAdminPage) return;
     if (user && user.role !== "admin" && authPaths.includes(location.pathname)) {
       router.navigate({ to: "/", replace: true });
     }
-  }, [user, loading, location.pathname, isAdminPath, isProtected]);
+  }, [user, loading, location.pathname, isAdminPage, isProtected]);
 
-  if (isAdminPath) return <>{children}</>;
+  if (isAdminPage) return <>{children}</>;
   // Only gate auth pages while the session is being restored. Public pages must
   // always render on the server, otherwise SSR returns an empty (white) page.
   if (loading && authPaths.includes(location.pathname)) return null;
@@ -162,7 +166,7 @@ function AuthGuard({ children }: { children: ReactNode }) {
 function LayoutSwitch({ children }: { children: ReactNode }) {
   const location = useLocation();
   const isAuthPage = authPaths.includes(location.pathname);
-  const isAdminPage = location.pathname.startsWith("/admin");
+  const isAdminPage = isAdminPath(location.pathname);
 
   if (isAuthPage || isAdminPage) {
     return <>{children}</>;

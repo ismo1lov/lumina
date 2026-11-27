@@ -1,8 +1,8 @@
 import { useI18n, type Lang } from "@/lib/i18n";
 
-const options: { lang: Lang; label: string; full: string }[] = [
-  { lang: "uz", label: "UZ", full: "O‘zbekcha" },
-  { lang: "ru", label: "RU", full: "Русский" },
+const options: { lang: Lang; label: string; full: string; flag: string }[] = [
+  { lang: "uz", label: "UZ", full: "O‘zbekcha", flag: "/flags/uz.png" },
+  { lang: "ru", label: "RU", full: "Русский", flag: "/flags/ru.png" },
 ];
 
 export function LanguageSwitcher({
@@ -10,14 +10,18 @@ export function LanguageSwitcher({
   variant = "compact",
 }: {
   className?: string;
-  /** "compact" — small UZ / RU toggle, "full" — two labelled buttons. */
-  variant?: "compact" | "full";
+  /** "compact" — small UZ / RU toggle, "full" — two labelled buttons, "flags" — country flags. */
+  variant?: "compact" | "full" | "flags";
 }) {
   const { lang, setLang, t } = useI18n();
 
   if (variant === "full") {
     return (
-      <div className={`grid gap-2 sm:grid-cols-2 ${className}`} role="group" aria-label={t("Language")}>
+      <div
+        className={`grid gap-2 sm:grid-cols-2 ${className}`}
+        role="group"
+        aria-label={t("Language")}
+      >
         {options.map((option) => (
           <button
             key={option.lang}
@@ -33,6 +37,41 @@ export function LanguageSwitcher({
             {option.full}
           </button>
         ))}
+      </div>
+    );
+  }
+
+  if (variant === "flags") {
+    return (
+      <div
+        className={`flex items-center gap-2 ${className}`}
+        role="group"
+        aria-label={t("Language")}
+      >
+        {options.map((option) => {
+          const selected = lang === option.lang;
+          return (
+            <button
+              key={option.lang}
+              type="button"
+              onClick={() => setLang(option.lang)}
+              aria-label={option.full}
+              aria-pressed={selected}
+              title={option.full}
+              className={`relative flex h-5 w-7 shrink-0 cursor-pointer items-center justify-center transition-all duration-300 ${
+                selected
+                  ? "opacity-100 shadow-[0_2px_8px_-2px_rgba(255,255,255,0.9)]"
+                  : "opacity-50 hover:opacity-100"
+              }`}
+            >
+              <img
+                src={option.flag}
+                alt={option.full}
+                className="pointer-events-none absolute inset-0 size-full rounded-[3px] border border-border object-cover"
+              />
+            </button>
+          );
+        })}
       </div>
     );
   }

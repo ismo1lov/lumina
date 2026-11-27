@@ -5,6 +5,7 @@ import { and, desc, eq, inArray } from "drizzle-orm";
 import { getDb } from "../db/index.js";
 import { orders, orderItems, payments, products } from "../db/schema.js";
 import { authMiddleware } from "../middleware/auth.js";
+import { emitOrdersChanged } from "../lib/realtime.js";
 import {
   ASSEMBLY_FEE,
   DELIVERY_FEES,
@@ -23,10 +24,10 @@ router.post("/", async (req, res) => {
     const { shippingAddress, payment, delivery, items } = z
       .object({
         shippingAddress: z.object({
-          name: z.string().min(1),
-          phone: z.string().min(1),
-          address: z.string().min(1),
-          city: z.string().min(1),
+          name: z.string().trim().min(2, "Please fill in the required fields"),
+          phone: z.string().trim().min(1, "Please fill in the required fields"),
+          address: z.string().trim().min(1, "Please fill in the required fields"),
+          city: z.string().trim().min(1, "Please fill in the required fields"),
           lat: z.string().optional(),
           lng: z.string().optional(),
         }),
@@ -148,6 +149,7 @@ router.post("/", async (req, res) => {
       }
     });
 
+    emitOrdersChanged();
     res.json({ orderId, redirectUrl: redirectUrl ?? undefined });
   } catch (err) {
     if (err instanceof z.ZodError) {
@@ -240,6 +242,7 @@ router.patch("/:id/cancel", async (req, res) => {
       .set({ state: "cancelled", providerCancelTime: Date.now() })
       .where(and(eq(payments.orderId, order.id), eq(payments.state, "created")));
 
+    emitOrdersChanged();
     res.json({ success: true, status: "cancelled" });
   } catch (err) {
     console.error(err);

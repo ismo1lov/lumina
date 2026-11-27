@@ -22,6 +22,16 @@ export const users = mysqlTable(
     passwordHash: varchar("password_hash", { length: 255 }).notNull(),
     role: varchar("role", { length: 20 }).notNull().default("user"),
     avatar: varchar("avatar", { length: 500 }).notNull().default(""),
+    /** Short public description shown next to the profile picture. */
+    bio: text("bio"),
+    /** Contact phone number. */
+    phone: varchar("phone", { length: 50 }).notNull().default(""),
+    /** Social network links. */
+    socials: json("socials").$type<
+      { instagram?: string; telegram?: string; facebook?: string; website?: string }
+    >(),
+    /** Two-factor authentication is enabled for this account. */
+    twoFactor: boolean("two_factor").notNull().default(false),
     createdAt: timestamp("created_at").defaultNow().notNull(),
     updatedAt: timestamp("updated_at").defaultNow().onUpdateNow().notNull(),
   },
@@ -38,10 +48,25 @@ export const products = mysqlTable("products", {
   price: int("price").notNull(),
   material: varchar("material", { length: 100 }).notNull(),
   materials: json("materials").$type<string[]>().notNull(),
-  colors: json("colors").$type<{ name: string; hex: string; image?: string }[]>().notNull(),
+  colors: json("colors")
+    .$type<{ name: string; hex: string; image?: string; stock?: number }[]>()
+    .notNull(),
   finishes: json("finishes")
     .$type<
-      { name: string; delta: number; colorImages?: string[]; material: string; colorIndex: number }[]
+      {
+        name: string;
+        delta: number;
+        colorImages?: string[];
+        images?: string[];
+        material: string;
+        colorIndex: number;
+        category?: string;
+        description?: string;
+        /** Purchase cost, visible only to admins. */
+        cost?: number;
+        /** Units available for this wood type. */
+        stock?: number;
+      }[]
     >()
     .notNull(),
   rating: decimal("rating", { precision: 2, scale: 1 }).notNull(),
@@ -49,6 +74,7 @@ export const products = mysqlTable("products", {
   image: varchar("image", { length: 500 }).notNull(),
   altImage: varchar("alt_image", { length: 500 }).notNull(),
   inStock: boolean("in_stock").notNull().default(true),
+  stock: int("stock").notNull().default(0),
   popularity: int("popularity").notNull().default(0),
   createdAt: varchar("created_at", { length: 20 }).notNull(),
   width: int("width").notNull(),
@@ -156,9 +182,44 @@ export const contacts = mysqlTable("contacts", {
   subject: varchar("subject", { length: 255 }).notNull(),
   message: text("message").notNull(),
   reply: text("reply"),
+  /** 'contact' for /contact form, 'chat' for live chat. Admin inbox shows only 'chat' threads. */
+  source: varchar("source", { length: 20 }).notNull().default("contact"),
   repliedAt: timestamp("replied_at"),
+  /** Has the admin seen the latest incoming message? */
+  isRead: boolean("is_read").notNull().default(false),
+  /** Conversation closed by the admin. */
+  resolved: boolean("resolved").notNull().default(false),
+  /** Timestamp of the latest message in the thread — drives inbox sorting. */
+  lastMessageAt: timestamp("last_message_at").defaultNow().notNull(),
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
+
+/**
+ * Individual chat messages that belong to a contact thread.
+ * `contacts` keeps one row per conversation; every message lives here.
+ */
+export const contactMessages = mysqlTable(
+  "contact_messages",
+  {
+    id: varchar("id", { length: 36 }).primaryKey(),
+    contactId: varchar("contact_id", { length: 36 }).notNull(),
+    /** "user" for the customer, "admin" for the store team. */
+    sender: varchar("sender", { length: 20 }).notNull().default("user"),
+    body: text("body").notNull().default(""),
+    /** Public path of an attached image, e.g. /uploads/messages/<id>.jpg */
+    attachment: varchar("attachment", { length: 500 }).notNull().default(""),
+    /** Has the admin opened/seen this customer message? */
+    readByAdmin: boolean("read_by_admin").notNull().default(false),
+    /** Has the customer opened/seen this admin message? */
+    readByUser: boolean("read_by_user").notNull().default(false),
+    /** Set when the sender edits the message body. */
+    editedAt: timestamp("edited_at"),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+  },
+  (table) => ({
+    contactIdx: index("message_contact_idx").on(table.contactId),
+  }),
+);
 
 export const notifications = mysqlTable(
   "notifications",

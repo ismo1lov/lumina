@@ -14,7 +14,7 @@ import {
 } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useState } from "react";
-import { products } from "@/data/products";
+import { useProducts } from "@/lib/use-products";
 import { useAuth } from "@/lib/auth-context";
 import { useCart } from "@/lib/cart";
 import { useWishlist } from "@/lib/wishlist";
@@ -34,6 +34,7 @@ export function Navbar() {
   const { count, setOpen } = useCart();
   const { count: wishCount, setOpen: setWishOpen } = useWishlist();
   const { user } = useAuth();
+  const { products } = useProducts();
   const [scrolled, setScrolled] = useState(false);
   const [search, setSearch] = useState(false);
   const [query, setQuery] = useState("");
@@ -109,11 +110,11 @@ export function Navbar() {
             ))}
           </nav>
 
-          <div className="flex shrink-0 items-center gap-4 md:gap-4 lg:gap-5">
+          <div className="flex shrink-0 items-center gap-1 md:gap-1.5 lg:gap-2">
             <button
               type="button"
               aria-label={t("Search")}
-              className="cursor-pointer md:grid md:size-9 md:place-items-center lg:block"
+              className="grid size-9 cursor-pointer place-items-center rounded-full transition-colors hover:bg-cream"
               onClick={() => setSearch(true)}
             >
               <Search size={17} />
@@ -123,12 +124,12 @@ export function Navbar() {
             <button
               type="button"
               aria-label={t("Wishlist")}
-              className="relative hidden cursor-pointer min-[451px]:grid min-[451px]:size-9 min-[451px]:place-items-center md:size-9 md:place-items-center lg:block"
+              className="relative hidden cursor-pointer place-items-center rounded-full transition-colors hover:bg-cream min-[451px]:grid min-[451px]:size-9 md:size-9"
               onClick={() => setWishOpen(true)}
             >
               <Heart size={17} />
               {wishCount > 0 && (
-                <span className="absolute right-0 top-0 grid size-4 place-items-center rounded-full bg-accent text-[9px] text-accent-foreground md:-right-1 md:-top-1 lg:-right-2 lg:-top-2">
+                <span className="absolute -right-0.5 -top-0.5 grid size-4 place-items-center rounded-full bg-accent text-[9px] text-accent-foreground">
                   {wishCount}
                 </span>
               )}
@@ -136,17 +137,17 @@ export function Navbar() {
             <button
               type="button"
               aria-label={t("Open cart")}
-              className="relative hidden cursor-pointer min-[451px]:grid min-[451px]:size-9 min-[451px]:place-items-center md:size-9 md:place-items-center lg:block"
+              className="relative hidden cursor-pointer place-items-center rounded-full transition-colors hover:bg-cream min-[451px]:grid min-[451px]:size-9 md:size-9"
               onClick={() => setOpen(true)}
             >
               <ShoppingBag size={17} />
               {count > 0 && (
-                <span className="absolute right-0 top-0 grid size-4 place-items-center rounded-full bg-accent text-[9px] text-accent-foreground md:-right-1 md:-top-1 lg:-right-2 lg:-top-2">
+                <span className="absolute -right-0.5 -top-0.5 grid size-4 place-items-center rounded-full bg-accent text-[9px] text-accent-foreground">
                   {count}
                 </span>
               )}
             </button>
-            <span className="hidden h-5 w-px bg-border min-[451px]:block" aria-hidden />
+            <span className="mx-1 hidden h-5 w-px bg-border min-[451px]:block" aria-hidden />
             <div className="relative hidden min-[451px]:block">
               <button
                 type="button"
@@ -329,7 +330,15 @@ export function Navbar() {
                   <X size={18} />
                 </button>
               </div>
-              <ul className="pt-6">
+              {query.trim() && results.length === 0 ? (
+                <div className="pt-10 text-center">
+                  <p className="font-display text-lg">{t("No products found for your search.")}</p>
+                  <p className="mt-1 text-sm text-muted-foreground">
+                    {t("Try a different name or order number.")}
+                  </p>
+                </div>
+              ) : (
+                <ul className="pt-6">
                 {results.map((p) => (
                   <li key={p.id}>
                     <button
@@ -356,7 +365,8 @@ export function Navbar() {
                     </button>
                   </li>
                 ))}
-              </ul>
+                </ul>
+              )}
             </div>
           </motion.div>
         )}

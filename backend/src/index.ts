@@ -3,9 +3,11 @@ import express from "express";
 import cors from "cors";
 import mysql from "mysql2/promise";
 import path from "path";
+import { createServer } from "http";
 import { fileURLToPath } from "url";
 import { getDb } from "./db/index.js";
 import { seedProductsIfEmpty } from "./db/productSeed.js";
+import { initRealtime } from "./lib/realtime.js";
 
 import authRoutes from "./routes/auth.js";
 import productRoutes from "./routes/products.js";
@@ -56,7 +58,7 @@ async function initDatabase() {
       materials JSON NOT NULL, colors JSON NOT NULL, finishes JSON NOT NULL,
       rating DECIMAL(2,1) NOT NULL, reviews INT NOT NULL,
       image VARCHAR(500) NOT NULL, alt_image VARCHAR(500) NOT NULL,
-      in_stock BOOLEAN DEFAULT TRUE, popularity INT DEFAULT 0,
+      in_stock BOOLEAN DEFAULT TRUE, stock INT NOT NULL DEFAULT 0, popularity INT DEFAULT 0,
       created_at VARCHAR(20) NOT NULL, width INT NOT NULL,
       description TEXT NOT NULL
     )`,
@@ -102,7 +104,20 @@ async function initDatabase() {
       name VARCHAR(255) NOT NULL,
       email VARCHAR(255) NOT NULL, phone VARCHAR(50) NOT NULL DEFAULT '',
       subject VARCHAR(255) NOT NULL,
-      message TEXT NOT NULL, created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+      message TEXT NOT NULL, reply TEXT NULL, replied_at TIMESTAMP NULL DEFAULT NULL,
+      is_read BOOLEAN NOT NULL DEFAULT FALSE, resolved BOOLEAN NOT NULL DEFAULT FALSE,
+      last_message_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+    )`,
+    `CREATE TABLE IF NOT EXISTS contact_messages (
+      id VARCHAR(36) PRIMARY KEY, contact_id VARCHAR(36) NOT NULL,
+      sender VARCHAR(20) NOT NULL DEFAULT 'user', body TEXT NOT NULL,
+      attachment VARCHAR(500) NOT NULL DEFAULT '',
+      read_by_admin BOOLEAN NOT NULL DEFAULT FALSE,
+      read_by_user BOOLEAN NOT NULL DEFAULT FALSE,
+      edited_at TIMESTAMP NULL DEFAULT NULL,
+      created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+      KEY message_contact_idx (contact_id)
     )`,
     `CREATE TABLE IF NOT EXISTS notifications (
       id VARCHAR(36) PRIMARY KEY, user_id VARCHAR(36) NOT NULL,
@@ -172,13 +187,39 @@ async function initDatabase() {
     console.log("Added username column to users");
   }
 
+  // Profile fields: bio, phone, socials and two-factor flag.
+  const profileColumns: [string, string][] = [
+    ["bio", "ALTER TABLE users ADD COLUMN bio TEXT NULL"],
+    ["phone", "ALTER TABLE users ADD COLUMN phone VARCHAR(50) NOT NULL DEFAULT ''"],
+    ["socials", "ALTER TABLE users ADD COLUMN socials JSON NULL"],
+    ["two_factor", "ALTER TABLE users ADD COLUMN two_factor BOOLEAN NOT NULL DEFAULT FALSE"],
+  ];
+  for (const [column, sql] of profileColumns) {
+    const [check] = await conn.query(
+      `SELECT COUNT(*) AS c FROM information_schema.columns WHERE table_schema = ? AND table_name = 'users' AND column_name = ?`,
+      [DB_NAME, column],
+    );
+    if ((check as any[])[0].c === 0) {
+      await conn.query(sql);
+      console.log(`Added ${column} column to users`);
+    }
+  }
+
   const [phoneCheck] = await conn.query(
     `SELECT COUNT(*) AS c FROM information_schema.columns WHERE table_schema = ? AND table_name = 'contacts' AND column_name = 'phone'`,
     [DB_NAME],
-  );
-  if ((phoneCheck as any[])[0].c === 0) {
+  );  if ((phoneCheck as any[])[0].c === 0) {
     await conn.query(`ALTER TABLE contacts ADD COLUMN phone VARCHAR(50) NOT NULL DEFAULT ''`);
     console.log("Added phone column to contacts");
+  }
+
+  const [stockCheck] = await conn.query(
+    `SELECT COUNT(*) AS c FROM information_schema.columns WHERE table_schema = ? AND table_name = 'products' AND column_name = 'stock'`,
+    [DB_NAME],
+  );
+  if ((stockCheck as any[])[0].c === 0) {
+    await conn.query(`ALTER TABLE products ADD COLUMN stock INT NOT NULL DEFAULT 0`);
+    console.log("Added stock column to products");
   }
 
   const [paymentCheck] = await conn.query(
@@ -228,6 +269,78 @@ async function initDatabase() {
     await conn.query(`ALTER TABLE contacts ADD COLUMN replied_at TIMESTAMP NULL DEFAULT NULL`);
     console.log("Added replied_at column to contacts");
   }
+
+  // Chat inbox columns: unread flag, resolved flag, inbox sort timestamp and
+  // the contact/chat source discriminator.
+  const contactChatColumns: Array<[string, string]> = [
+    ["is_read", "ALTER TABLE contacts ADD COLUMN is_read BOOLEAN NOT NULL DEFAULT FALSE"],
+    ["resolved", "ALTER TABLE contacts ADD COLUMN resolved BOOLEAN NOT NULL DEFAULT FALSE"],
+    [
+      "last_message_at",
+      "ALTER TABLE contacts ADD COLUMN last_message_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP",
+    ],
+    ["source", "ALTER TABLE contacts ADD COLUMN source VARCHAR(20) NOT NULL DEFAULT 'contact'"],
+  ];
+  for (const [column, sql] of contactChatColumns) {
+    const [check] = await conn.query(
+      `SELECT COUNT(*) AS c FROM information_schema.columns WHERE table_schema = ? AND table_name = 'contacts' AND column_name = ?`,
+      [DB_NAME, column],
+    );
+    if ((check as any[])[0].c === 0) {
+      await conn.query(sql);
+      console.log(`Added ${column} column to contacts`);
+    }
+  }
+
+  // Per-message read receipts and edit timestamp.
+  const contactMessageColumns: Array<[string, string]> = [
+    [
+      "read_by_admin",
+      "ALTER TABLE contact_messages ADD COLUMN read_by_admin BOOLEAN NOT NULL DEFAULT FALSE",
+    ],
+    [
+      "read_by_user",
+      "ALTER TABLE contact_messages ADD COLUMN read_by_user BOOLEAN NOT NULL DEFAULT FALSE",
+    ],
+    ["edited_at", "ALTER TABLE contact_messages ADD COLUMN edited_at TIMESTAMP NULL DEFAULT NULL"],
+  ];
+  for (const [column, sql] of contactMessageColumns) {
+    const [check] = await conn.query(
+      `SELECT COUNT(*) AS c FROM information_schema.columns WHERE table_schema = ? AND table_name = 'contact_messages' AND column_name = ?`,
+      [DB_NAME, column],
+    );
+    if ((check as any[])[0].c === 0) {
+      await conn.query(sql);
+      console.log(`Added ${column} column to contact_messages`);
+    }
+  }
+
+  // Move legacy single-message rows into the new per-message thread table once.
+  await conn.query(
+    `INSERT INTO contact_messages (id, contact_id, sender, body, attachment, created_at)
+     SELECT UUID(), c.id, 'user', c.message, '', c.created_at
+     FROM contacts c
+     WHERE NOT EXISTS (
+       SELECT 1 FROM contact_messages m WHERE m.contact_id = c.id
+     )`,
+  );
+  await conn.query(
+    `INSERT INTO contact_messages (id, contact_id, sender, body, attachment, created_at)
+     SELECT UUID(), c.id, 'admin', c.reply, '', COALESCE(c.replied_at, c.created_at)
+     FROM contacts c
+     WHERE c.reply IS NOT NULL AND c.reply <> ''
+       AND NOT EXISTS (
+         SELECT 1 FROM contact_messages m
+         WHERE m.contact_id = c.id AND m.sender = 'admin'
+       )`,
+  );
+  await conn.query(
+    `UPDATE contacts c
+     SET last_message_at = COALESCE(
+       (SELECT MAX(m.created_at) FROM contact_messages m WHERE m.contact_id = c.id),
+       c.created_at
+     )`,
+  );
 
   const paymentTimeColumns: Array<[string, string]> = [
     [
@@ -292,25 +405,29 @@ const allowedOriginPattern =
   /^https:\/\/([a-z0-9-]+\.)*(lovable\.app|lovableproject\.com|netlify\.app|onrender\.com|vercel\.app)$/i;
 const localOriginPattern = /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i;
 
+/** Shared by Express CORS and Socket.io so both accept the same origins. */
+function isAllowedOrigin(origin?: string) {
+  // Provider callbacks and server-to-server calls have no Origin header.
+  if (!origin) return true;
+  const isLocalDevOrigin =
+    process.env.NODE_ENV !== "production" && localOriginPattern.test(origin);
+  return (
+    allowedOrigins.has(origin.replace(/\/+$/, "")) ||
+    allowedOriginPattern.test(origin) ||
+    isLocalDevOrigin
+  );
+}
+
+const server = createServer(app);
+initRealtime(server, isAllowedOrigin);
+
 app.use(
   cors({
-    origin: (origin, callback) => {
-      // Provider callbacks and server-to-server calls have no Origin header.
-      if (!origin) {
-        callback(null, true);
-        return;
-      }
-      const isLocalDevOrigin = process.env.NODE_ENV !== "production" && localOriginPattern.test(origin);
-      if (allowedOrigins.has(origin.replace(/\/+$/, "")) || allowedOriginPattern.test(origin) || isLocalDevOrigin) {
-        callback(null, true);
-        return;
-      }
-      callback(null, false);
-    },
+    origin: (origin, callback) => callback(null, isAllowedOrigin(origin ?? undefined)),
     credentials: true,
   }),
 );
-app.use(express.json({ limit: "5mb" }));
+app.use(express.json({ limit: "8mb" }));
 app.use(express.urlencoded({ extended: false, limit: "1mb" }));
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -335,7 +452,7 @@ app.get("/api/health", (_req, res) => {
 
 initDatabase()
   .then(() => {
-    app.listen(PORT, () => {
+    server.listen(PORT, () => {
       console.log(`Lumina backend running on http://localhost:${PORT}`);
     });
   })

@@ -185,6 +185,15 @@ function Checkout() {
     e.preventDefault();
     setError("");
     setPhoneInvalid(false);
+    if (
+      !form.first.trim() ||
+      !form.last.trim() ||
+      !form.address.trim() ||
+      !form.city.trim()
+    ) {
+      setError(t("Please fill in the required fields"));
+      return;
+    }
     if (!isValidUzPhone(form.phone)) {
       setPhoneInvalid(true);
       setError(t("Please enter a complete and valid phone number (+998 ** *** ** **)"));
@@ -200,13 +209,13 @@ function Checkout() {
     }
     setBusy(true);
     try {
-      const name = `${form.first} ${form.last}`.trim();
+      const name = `${form.first.trim()} ${form.last.trim()}`.trim();
       const result = await api.post<{ orderId: string; redirectUrl?: string }>("/orders", {
         shippingAddress: {
           name,
           phone: form.phone,
-          address: form.address,
-          city: form.city,
+          address: form.address.trim(),
+          city: form.city.trim(),
           lat: String(form.lat),
           lng: String(form.lng),
         },

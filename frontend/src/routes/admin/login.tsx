@@ -1,9 +1,10 @@
 import { createFileRoute, Link, Navigate, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { api } from "@/lib/api";
+import { api, ApiError } from "@/lib/api";
 import { useAuth } from "@/lib/auth-context";
 import { useI18n } from "@/lib/i18n";
+import { formatCountdown, useLoginLockout } from "@/lib/use-login-lockout";
 import { ArrowRight, Eye, EyeOff, Lock, Mail } from "lucide-react";
 import heroChair from "@/assets/hero-chair.jpg";
 
@@ -38,16 +39,21 @@ function AdminLoginPage() {
   const [showPw, setShowPw] = useState(false);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const { locked, secondsLeft, applyError } = useLoginLockout();
 
   if (loading) return null;
   if (user?.role === "admin") return <Navigate to="/admin" />;
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (locked) return;
     setError("");
     setBusy(true);
     try {
-      const result = await api.post<LoginResponse>("/auth/admin-login", { login: loginName, password });
+      const result = await api.post<LoginResponse>("/auth/admin-login", {
+        login: loginName,
+        password,
+      });
       if (result.user.role !== "admin") {
         setError(t("This account does not have admin access"));
         return;
@@ -55,7 +61,18 @@ function AdminLoginPage() {
       setAuth(result.user, result.token);
       navigate({ to: "/admin" });
     } catch (err) {
-      setError(err instanceof Error ? err.message : t("Login failed"));
+      if (applyError(err)) {
+        setError("");
+      } else if (err instanceof ApiError) {
+        const remaining = Number(err.data?.attemptsRemaining);
+        const suffix =
+          Number.isFinite(remaining) && remaining > 0
+            ? ` — ${t("{count} attempts left", { count: remaining })}`
+            : "";
+        setError(`${t(err.message)}${suffix}`);
+      } else {
+        setError(err instanceof Error ? err.message : t("Login failed"));
+      }
     } finally {
       setBusy(false);
     }
@@ -90,7 +107,7 @@ function AdminLoginPage() {
         variants={stagger}
         initial="hidden"
         animate="show"
-        className="relative grid w-full max-w-4xl overflow-hidden rounded-3xl border border-border bg-white shadow-[0_40px_90px_-40px_rgba(38,27,20,0.4)] lg:min-h-[540px] lg:grid-cols-[1.05fr_1fr]"
+        className="admin-scope relative grid w-full max-w-4xl overflow-hidden rounded-3xl border border-border bg-white shadow-[0_40px_90px_-40px_rgba(38,27,20,0.4)] lg:min-h-[540px] lg:grid-cols-[1.05fr_1fr]"
       >
         <motion.div
           variants={rise}
@@ -113,13 +130,13 @@ function AdminLoginPage() {
             <div className="flex items-center gap-3">
               <img src="/favicon.svg" alt="" className="size-9" />
               <p className="font-display text-3xl text-cream">
-                Lumina<span className="text-accent">Admin</span>
+                Lumina<span className="text-accent">.</span>
               </p>
             </div>
           </div>
 
           <div className="relative p-10">
-            <p className="font-display text-lg leading-snug text-cream">
+            <p className="text-lg leading-snug text-cream">
               {t("Crafting warmth for modern homes.")}
             </p>
             <p className="mt-2 text-xs leading-relaxed text-cream/60">
@@ -130,14 +147,16 @@ function AdminLoginPage() {
 
         <motion.div variants={rise} className="flex flex-col p-8 sm:p-10">
           <div className="mx-auto w-full max-w-md">
-            <h1 className="font-display text-3xl">{t("Welcome back")}</h1>
-            <p className="mt-1.5 text-sm text-muted-foreground">{t("Sign in to manage your store")}</p>
+            <h1 className="text-3xl">{t("Welcome back")}</h1>
+            <p className="mt-1.5 text-sm text-muted-foreground">
+              {t("Sign in to manage your store")}
+            </p>
           </div>
 
           <div className="mx-auto flex w-full max-w-md flex-1 items-center py-8">
             <form onSubmit={handleSubmit} className="w-full space-y-5">
               <div>
-                <label className="mb-2 block text-[10px] uppercase tracking-[0.2em] text-muted-foreground">
+                <label className="mb-2 block text-[10px] first-letter:uppercase tracking-[0.08em] text-muted-foreground">
                   {t("Login")}
                 </label>
                 <div className="group relative">
@@ -151,13 +170,13 @@ function AdminLoginPage() {
                     autoFocus
                     value={loginName}
                     onChange={(e) => setLoginName(e.target.value)}
-                    className="w-full rounded-xl border border-input bg-background/50 py-3.5 pl-11 pr-4 text-sm outline-none transition-all duration-300 focus:border-walnut focus:bg-white focus:ring-4 focus:ring-walnut/10"
+                    className="w-full rounded-xl border border-input bg-background/50 py-3.5 pl-11 pr-4 text-sm transition-all duration-300 focus:border-walnut focus:outline-2 focus:outline-walnut/50 focus:bg-white dark:focus:bg-background"
                   />
                 </div>
               </div>
 
               <div>
-                <label className="mb-2 block text-[10px] uppercase tracking-[0.2em] text-muted-foreground">
+                <label className="mb-2 block text-[10px] first-letter:uppercase tracking-[0.08em] text-muted-foreground">
                   {t("Password")}
                 </label>
                 <div className="group relative">
@@ -171,7 +190,7 @@ function AdminLoginPage() {
                     autoComplete="new-password"
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
-                    className="w-full rounded-xl border border-input bg-background/50 py-3.5 pl-11 pr-11 text-sm outline-none transition-all duration-300 focus:border-walnut focus:bg-white focus:ring-4 focus:ring-walnut/10"
+                    className="w-full rounded-xl border border-input bg-background/50 py-3.5 pl-11 pr-11 text-sm transition-all duration-300 focus:border-walnut focus:outline-2 focus:outline-walnut/50 focus:bg-white dark:focus:bg-background"
                   />
                   <button
                     type="button"
@@ -184,28 +203,37 @@ function AdminLoginPage() {
               </div>
 
               <AnimatePresence>
-                {error && (
+                {(locked || error) && (
                   <motion.p
-                    key={error}
+                    key={locked ? "locked" : error}
                     initial={{ opacity: 0, y: -8, scale: 0.98 }}
                     animate={{ opacity: 1, y: 0, scale: 1 }}
                     exit={{ opacity: 0 }}
                     transition={{ duration: 0.3, ease: "easeOut" }}
                     className="rounded-xl bg-red-50 px-4 py-2.5 text-xs text-red-600"
                   >
-                    {error}
+                    {locked
+                      ? `${t("Too many failed login attempts")} — ${t("Try again in {time}", {
+                          time: formatCountdown(secondsLeft),
+                        })}`
+                      : error}
                   </motion.p>
                 )}
               </AnimatePresence>
 
               <motion.button
                 type="submit"
-                disabled={busy}
+                disabled={busy || locked}
                 whileHover={{ y: -2 }}
                 whileTap={{ scale: 0.98 }}
-                className="group flex w-full items-center justify-center gap-2.5 rounded-xl bg-walnut py-4 text-[11px] uppercase tracking-[0.25em] text-cream shadow-[0_18px_35px_-18px_rgba(38,27,20,0.55)] transition-shadow duration-300 hover:shadow-[0_22px_40px_-18px_rgba(38,27,20,0.6)] disabled:opacity-60"
+                className="group flex w-full items-center justify-center gap-2.5 rounded-xl bg-walnut py-4 text-[11px] first-letter:uppercase tracking-[0.1em] text-cream shadow-[0_18px_35px_-18px_rgba(38,27,20,0.55)] transition-shadow duration-300 hover:shadow-[0_22px_40px_-18px_rgba(38,27,20,0.6)] disabled:opacity-60"
               >
-                {busy ? (
+                {locked ? (
+                  <>
+                    <Lock size={15} />
+                    {t("Account temporarily locked")}
+                  </>
+                ) : busy ? (
                   <>
                     <span className="size-3.5 animate-spin rounded-full border-2 border-cream/30 border-t-cream" />
                     {t("Signing in...")}

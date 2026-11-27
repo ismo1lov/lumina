@@ -3,7 +3,24 @@ if (!API.endsWith("/api")) API = `${API.replace(/\/+$/, "")}/api`;
 export const API_BASE = API.replace(/\/api\/?$/, "");
 
 function getToken(): string | null {
-  return localStorage.getItem("lumina-token");
+  // Admin sessions are kept separate from customer sessions so admin
+  // credentials are never used for customer-facing requests.
+  const path = typeof window !== "undefined" ? window.location.pathname : "";
+  const adminArea = path.startsWith("/admin") || path.startsWith("/products/edit");
+  return localStorage.getItem(adminArea ? "lumina-admin-token" : "lumina-token");
+}
+
+/** Error thrown for non-2xx responses, keeping the status and JSON payload. */
+export class ApiError extends Error {
+  status: number;
+  data: Record<string, unknown>;
+
+  constructor(message: string, status: number, data: Record<string, unknown>) {
+    super(message);
+    this.name = "ApiError";
+    this.status = status;
+    this.data = data;
+  }
 }
 
 async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
@@ -18,8 +35,11 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
   });
 
   if (!res.ok) {
-    const err = await res.json().catch(() => ({ error: "Request failed" }));
-    throw new Error(err.error || `HTTP ${res.status}`);
+    const err = (await res.json().catch(() => ({ error: "Request failed" }))) as Record<
+      string,
+      unknown
+    >;
+    throw new ApiError(String(err.error || `HTTP ${res.status}`), res.status, err);
   }
 
   return res.json();

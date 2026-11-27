@@ -53,23 +53,20 @@ function PaymentResultPage() {
     if (!orderId || !user) return;
     let active = true;
     let attempts = 0;
-    let timer: number | undefined;
 
     const tick = async () => {
       if (!active) return;
       await load();
       attempts += 1;
-      if (attempts >= 40 && active && timer !== undefined) {
-        window.clearInterval(timer);
-      }
+      if (attempts >= 40 && active) window.clearInterval(timer);
     };
 
+    const timer = window.setInterval(tick, 3000);
     void tick();
-    timer = window.setInterval(tick, 3000);
 
     return () => {
       active = false;
-      if (timer !== undefined) window.clearInterval(timer);
+      window.clearInterval(timer);
     };
   }, [orderId, user, load]);
 

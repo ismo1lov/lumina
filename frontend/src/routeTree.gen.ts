@@ -13,6 +13,7 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as AboutRouteImport } from './routes/about'
 import { Route as CatalogRouteImport } from './routes/catalog'
 import { Route as CategoriesRouteImport } from './routes/categories'
+import { Route as ChatRouteImport } from './routes/chat'
 import { Route as CheckoutRouteImport } from './routes/checkout'
 import { Route as ContactRouteImport } from './routes/contact'
 import { Route as DashboardRouteImport } from './routes/dashboard'
@@ -23,10 +24,13 @@ import { Route as AccountNotificationsRouteImport } from './routes/account/notif
 import { Route as AccountOrdersRouteImport } from './routes/account/orders'
 import { Route as AccountSettingsRouteImport } from './routes/account/settings'
 import { Route as AdminIndexRouteImport } from './routes/admin/index'
+import { Route as AdminAccountRouteImport } from './routes/admin/account'
 import { Route as AdminLoginRouteImport } from './routes/admin/login'
-import { Route as AdminSettingsRouteImport } from './routes/admin/settings'
+import { Route as AdminProfileRouteImport } from './routes/admin/profile'
+import { Route as AdminSupportRouteImport } from './routes/admin/support'
 import { Route as PaymentResultRouteImport } from './routes/payment/result'
 import { Route as ProductIdRouteImport } from './routes/product.$id'
+import { Route as ProductsEditIdRouteImport } from './routes/products/edit.$id'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -46,6 +50,11 @@ const CatalogRoute = CatalogRouteImport.update({
 const CategoriesRoute = CategoriesRouteImport.update({
   id: '/categories',
   path: '/categories',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ChatRoute = ChatRouteImport.update({
+  id: '/chat',
+  path: '/chat',
   getParentRoute: () => rootRouteImport,
 } as any)
 const CheckoutRoute = CheckoutRouteImport.update({
@@ -98,14 +107,24 @@ const AdminIndexRoute = AdminIndexRouteImport.update({
   path: '/admin/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AdminAccountRoute = AdminAccountRouteImport.update({
+  id: '/admin/account',
+  path: '/admin/account',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AdminLoginRoute = AdminLoginRouteImport.update({
   id: '/admin/login',
   path: '/admin/login',
   getParentRoute: () => rootRouteImport,
 } as any)
-const AdminSettingsRoute = AdminSettingsRouteImport.update({
-  id: '/admin/settings',
-  path: '/admin/settings',
+const AdminProfileRoute = AdminProfileRouteImport.update({
+  id: '/admin/profile',
+  path: '/admin/profile',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AdminSupportRoute = AdminSupportRouteImport.update({
+  id: '/admin/support',
+  path: '/admin/support',
   getParentRoute: () => rootRouteImport,
 } as any)
 const PaymentResultRoute = PaymentResultRouteImport.update({
@@ -118,12 +137,18 @@ const ProductIdRoute = ProductIdRouteImport.update({
   path: '/product/$id',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ProductsEditIdRoute = ProductsEditIdRouteImport.update({
+  id: '/products/edit/$id',
+  path: '/products/edit/$id',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/about': typeof AboutRoute
   '/catalog': typeof CatalogRoute
   '/categories': typeof CategoriesRoute
+  '/chat': typeof ChatRoute
   '/checkout': typeof CheckoutRoute
   '/contact': typeof ContactRoute
   '/dashboard': typeof DashboardRoute
@@ -133,17 +158,21 @@ export interface FileRoutesByFullPath {
   '/account/notifications': typeof AccountNotificationsRoute
   '/account/orders': typeof AccountOrdersRoute
   '/account/settings': typeof AccountSettingsRoute
+  '/admin/account': typeof AdminAccountRoute
   '/admin/login': typeof AdminLoginRoute
-  '/admin/settings': typeof AdminSettingsRoute
+  '/admin/profile': typeof AdminProfileRoute
+  '/admin/support': typeof AdminSupportRoute
   '/payment/result': typeof PaymentResultRoute
   '/product/$id': typeof ProductIdRoute
   '/admin/': typeof AdminIndexRoute
+  '/products/edit/$id': typeof ProductsEditIdRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/about': typeof AboutRoute
   '/catalog': typeof CatalogRoute
   '/categories': typeof CategoriesRoute
+  '/chat': typeof ChatRoute
   '/checkout': typeof CheckoutRoute
   '/contact': typeof ContactRoute
   '/dashboard': typeof DashboardRoute
@@ -153,11 +182,14 @@ export interface FileRoutesByTo {
   '/account/notifications': typeof AccountNotificationsRoute
   '/account/orders': typeof AccountOrdersRoute
   '/account/settings': typeof AccountSettingsRoute
+  '/admin/account': typeof AdminAccountRoute
   '/admin/login': typeof AdminLoginRoute
-  '/admin/settings': typeof AdminSettingsRoute
+  '/admin/profile': typeof AdminProfileRoute
+  '/admin/support': typeof AdminSupportRoute
   '/payment/result': typeof PaymentResultRoute
   '/product/$id': typeof ProductIdRoute
   '/admin': typeof AdminIndexRoute
+  '/products/edit/$id': typeof ProductsEditIdRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -165,6 +197,7 @@ export interface FileRoutesById {
   '/about': typeof AboutRoute
   '/catalog': typeof CatalogRoute
   '/categories': typeof CategoriesRoute
+  '/chat': typeof ChatRoute
   '/checkout': typeof CheckoutRoute
   '/contact': typeof ContactRoute
   '/dashboard': typeof DashboardRoute
@@ -174,11 +207,14 @@ export interface FileRoutesById {
   '/account/notifications': typeof AccountNotificationsRoute
   '/account/orders': typeof AccountOrdersRoute
   '/account/settings': typeof AccountSettingsRoute
+  '/admin/account': typeof AdminAccountRoute
   '/admin/login': typeof AdminLoginRoute
-  '/admin/settings': typeof AdminSettingsRoute
+  '/admin/profile': typeof AdminProfileRoute
+  '/admin/support': typeof AdminSupportRoute
   '/payment/result': typeof PaymentResultRoute
   '/product/$id': typeof ProductIdRoute
   '/admin/': typeof AdminIndexRoute
+  '/products/edit/$id': typeof ProductsEditIdRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -187,6 +223,7 @@ export interface FileRouteTypes {
     | '/about'
     | '/catalog'
     | '/categories'
+    | '/chat'
     | '/checkout'
     | '/contact'
     | '/dashboard'
@@ -196,17 +233,21 @@ export interface FileRouteTypes {
     | '/account/notifications'
     | '/account/orders'
     | '/account/settings'
+    | '/admin/account'
     | '/admin/login'
-    | '/admin/settings'
+    | '/admin/profile'
+    | '/admin/support'
     | '/payment/result'
     | '/product/$id'
     | '/admin/'
+    | '/products/edit/$id'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
     | '/about'
     | '/catalog'
     | '/categories'
+    | '/chat'
     | '/checkout'
     | '/contact'
     | '/dashboard'
@@ -216,17 +257,21 @@ export interface FileRouteTypes {
     | '/account/notifications'
     | '/account/orders'
     | '/account/settings'
+    | '/admin/account'
     | '/admin/login'
-    | '/admin/settings'
+    | '/admin/profile'
+    | '/admin/support'
     | '/payment/result'
     | '/product/$id'
     | '/admin'
+    | '/products/edit/$id'
   id:
     | '__root__'
     | '/'
     | '/about'
     | '/catalog'
     | '/categories'
+    | '/chat'
     | '/checkout'
     | '/contact'
     | '/dashboard'
@@ -236,11 +281,14 @@ export interface FileRouteTypes {
     | '/account/notifications'
     | '/account/orders'
     | '/account/settings'
+    | '/admin/account'
     | '/admin/login'
-    | '/admin/settings'
+    | '/admin/profile'
+    | '/admin/support'
     | '/payment/result'
     | '/product/$id'
     | '/admin/'
+    | '/products/edit/$id'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -248,6 +296,7 @@ export interface RootRouteChildren {
   AboutRoute: typeof AboutRoute
   CatalogRoute: typeof CatalogRoute
   CategoriesRoute: typeof CategoriesRoute
+  ChatRoute: typeof ChatRoute
   CheckoutRoute: typeof CheckoutRoute
   ContactRoute: typeof ContactRoute
   DashboardRoute: typeof DashboardRoute
@@ -257,11 +306,14 @@ export interface RootRouteChildren {
   AccountNotificationsRoute: typeof AccountNotificationsRoute
   AccountOrdersRoute: typeof AccountOrdersRoute
   AccountSettingsRoute: typeof AccountSettingsRoute
+  AdminAccountRoute: typeof AdminAccountRoute
   AdminLoginRoute: typeof AdminLoginRoute
-  AdminSettingsRoute: typeof AdminSettingsRoute
+  AdminProfileRoute: typeof AdminProfileRoute
+  AdminSupportRoute: typeof AdminSupportRoute
   PaymentResultRoute: typeof PaymentResultRoute
   ProductIdRoute: typeof ProductIdRoute
   AdminIndexRoute: typeof AdminIndexRoute
+  ProductsEditIdRoute: typeof ProductsEditIdRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -292,6 +344,13 @@ declare module '@tanstack/react-router' {
       path: '/categories'
       fullPath: '/categories'
       preLoaderRoute: typeof CategoriesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/chat': {
+      id: '/chat'
+      path: '/chat'
+      fullPath: '/chat'
+      preLoaderRoute: typeof ChatRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/checkout': {
@@ -364,6 +423,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/admin/account': {
+      id: '/admin/account'
+      path: '/admin/account'
+      fullPath: '/admin/account'
+      preLoaderRoute: typeof AdminAccountRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/admin/login': {
       id: '/admin/login'
       path: '/admin/login'
@@ -371,11 +437,18 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminLoginRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/admin/settings': {
-      id: '/admin/settings'
-      path: '/admin/settings'
-      fullPath: '/admin/settings'
-      preLoaderRoute: typeof AdminSettingsRouteImport
+    '/admin/profile': {
+      id: '/admin/profile'
+      path: '/admin/profile'
+      fullPath: '/admin/profile'
+      preLoaderRoute: typeof AdminProfileRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/admin/support': {
+      id: '/admin/support'
+      path: '/admin/support'
+      fullPath: '/admin/support'
+      preLoaderRoute: typeof AdminSupportRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/payment/result': {
@@ -392,6 +465,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ProductIdRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/products/edit/$id': {
+      id: '/products/edit/$id'
+      path: '/products/edit/$id'
+      fullPath: '/products/edit/$id'
+      preLoaderRoute: typeof ProductsEditIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -400,6 +480,7 @@ const rootRouteChildren: RootRouteChildren = {
   AboutRoute: AboutRoute,
   CatalogRoute: CatalogRoute,
   CategoriesRoute: CategoriesRoute,
+  ChatRoute: ChatRoute,
   CheckoutRoute: CheckoutRoute,
   ContactRoute: ContactRoute,
   DashboardRoute: DashboardRoute,
@@ -409,11 +490,14 @@ const rootRouteChildren: RootRouteChildren = {
   AccountNotificationsRoute: AccountNotificationsRoute,
   AccountOrdersRoute: AccountOrdersRoute,
   AccountSettingsRoute: AccountSettingsRoute,
+  AdminAccountRoute: AdminAccountRoute,
   AdminLoginRoute: AdminLoginRoute,
-  AdminSettingsRoute: AdminSettingsRoute,
+  AdminProfileRoute: AdminProfileRoute,
+  AdminSupportRoute: AdminSupportRoute,
   PaymentResultRoute: PaymentResultRoute,
   ProductIdRoute: ProductIdRoute,
   AdminIndexRoute: AdminIndexRoute,
+  ProductsEditIdRoute: ProductsEditIdRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

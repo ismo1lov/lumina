@@ -1,9 +1,14 @@
 import { Router } from "express";
-import type { Request } from "express";
+import type { Request, Response } from "express";
 import { z } from "zod";
 import { randomBytes, randomUUID } from "crypto";
 import { eq, inArray } from "drizzle-orm";
 import { getDb } from "../db/index.js";
+import {
+  clearFailures,
+  getLockStatus,
+  registerFailure,
+} from "../lib/loginGuard.js";
 import {
   users,
   cartItems,
@@ -19,6 +24,37 @@ import { hashPassword, verifyPassword, signToken } from "../lib/auth.js";
 import { authMiddleware } from "../middleware/auth.js";
 
 const router = Router();
+
+/** The primary admin account can never be deleted. */
+export const PRIMARY_ADMIN_EMAIL = "admin@lumina.uz";
+
+/** Normalized identifier + client IP keys used to throttle login attempts. */
+function loginKeys(scope: "user" | "admin", identifier: string, req: Request): string[] {
+  const ip = req.ip || req.socket.remoteAddress || "unknown";
+  return [
+    `${scope}:id:${identifier.trim().toLowerCase()}`,
+    `${scope}:ip:${ip}`,
+  ];
+}
+
+function sendLocked(res: Response, retryAfterSeconds: number): void {
+  const minutes = Math.max(1, Math.ceil(retryAfterSeconds / 60));
+  res.status(429).json({
+    error: `Too many failed login attempts. Please try again in ${minutes} minute${
+      minutes === 1 ? "" : "s"
+    }.`,
+    code: "LOGIN_LOCKED",
+    retryAfterSeconds,
+  });
+}
+
+function sendInvalidCredentials(res: Response, attemptsRemaining: number): void {
+  res.status(401).json({
+    error: "Invalid login or password",
+    code: "INVALID_CREDENTIALS",
+    attemptsRemaining,
+  });
+}
 
 router.patch("/me", authMiddleware, async (req, res) => {
   try {
@@ -100,8 +136,13 @@ router.delete("/account", authMiddleware, async (req, res) => {
       res.status(404).json({ error: "User not found" });
       return;
     }
-    if (user.role === "admin") {
-      res.status(403).json({ error: "Admin accounts cannot be deleted" });
+    if (user.role === "admin" || user.email.toLowerCase() === PRIMARY_ADMIN_EMAIL) {
+      res.status(403).json({
+        error:
+          user.email.toLowerCase() === PRIMARY_ADMIN_EMAIL
+            ? "The primary admin account cannot be deleted"
+            : "Admin accounts cannot be deleted",
+      });
       return;
     }
 
@@ -183,10 +224,21 @@ router.post("/admin-login", async (req, res) => {
       return;
     }
 
-    if (login !== adminLogin || password !== adminPassword) {
-      res.status(401).json({ error: "Invalid login or password" });
+    const keys = loginKeys("admin", login, req);
+    const lock = getLockStatus(keys);
+    if (lock.locked) {
+      sendLocked(res, lock.retryAfterSeconds);
       return;
     }
+
+    if (login !== adminLogin || password !== adminPassword) {
+      const failure = registerFailure(keys);
+      if (failure.locked) sendLocked(res, failure.retryAfterSeconds);
+      else sendInvalidCredentials(res, failure.attemptsRemaining);
+      return;
+    }
+
+    clearFailures(keys);
 
     const db = await getDb();
     const adminEmail = process.env.ADMIN_EMAIL?.trim() || "admin@lumina.uz";
@@ -239,20 +291,35 @@ router.post("/login", async (req, res) => {
       .object({ email: z.string().min(1), password: z.string() })
       .parse(req.body);
 
+    const keys = loginKeys("user", email, req);
+    const lock = getLockStatus(keys);
+    if (lock.locked) {
+      sendLocked(res, lock.retryAfterSeconds);
+      return;
+    }
+
     const db = await getDb();
     const [user] = email.includes("@")
       ? await db.select().from(users).where(eq(users.email, email)).limit(1)
       : await db.select().from(users).where(eq(users.username, email)).limit(1);
     if (!user) {
-      res.status(401).json({ error: "Invalid login or password" });
+      const failure = registerFailure(keys);
+      if (failure.locked) sendLocked(res, failure.retryAfterSeconds);
+      else sendInvalidCredentials(res, failure.attemptsRemaining);
       return;
     }
 
     const valid = await verifyPassword(password, user.passwordHash);
     if (!valid) {
-      res.status(401).json({ error: "Invalid login or password" });
+      const failure = registerFailure(keys);
+      if (failure.locked) sendLocked(res, failure.retryAfterSeconds);
+      else sendInvalidCredentials(res, failure.attemptsRemaining);
       return;
     }
+
+    // Credentials are correct, so reset the counter even if the account is not
+    // allowed to sign in from this page.
+    clearFailures(keys);
 
     if (user.role === "admin") {
       res.status(403).json({ error: "Admin accounts must use the admin login" });

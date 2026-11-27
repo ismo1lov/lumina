@@ -5,6 +5,7 @@ interface ConfirmOptions {
   title: string;
   description: string;
   confirmLabel?: string;
+  cancelLabel?: string;
   destructive?: boolean;
 }
 
@@ -36,6 +37,7 @@ export function useConfirm() {
       title={state.title}
       description={state.description}
       confirmLabel={state.confirmLabel}
+      cancelLabel={state.cancelLabel}
       destructive={state.destructive}
       onConfirm={() => close(true)}
       onCancel={() => close(false)}

@@ -5,11 +5,24 @@ import { products } from "../db/schema.js";
 
 const router = Router();
 
+type ProductRow = typeof products.$inferSelect;
+
+/** Customers must never receive the admin-only purchase cost. */
+function publicProduct(product: ProductRow) {
+  return {
+    ...product,
+    finishes: (product.finishes ?? []).map((finish) => {
+      const { cost: _cost, ...rest } = finish;
+      return rest;
+    }),
+  };
+}
+
 router.get("/", async (_req, res) => {
   try {
     const db = await getDb();
     const result = await db.select().from(products);
-    res.json(result);
+    res.json(result.map(publicProduct));
   } catch (err) {
     console.error(err);
     res.status(500).json({ error: "Internal server error" });
@@ -44,7 +57,7 @@ router.get("/:id", async (req, res) => {
       res.status(404).json({ error: "Product not found" });
       return;
     }
-    res.json(product);
+    res.json(publicProduct(product));
   } catch (err) {
     console.error(err);
     res.status(500).json({ error: "Internal server error" });

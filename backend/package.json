@@ -10,7 +10,8 @@
     "init-db": "tsx config/initDb.js",
     "db:generate": "drizzle-kit generate",
     "db:push": "drizzle-kit push",
-    "db:seed": "tsx src/db/seed.ts"
+    "db:seed": "tsx src/db/seed.ts",
+    "db:seed:orders": "tsx src/db/seedOrders.ts"
   },
   "dependencies": {
     "@types/node": "^22.20.1",
